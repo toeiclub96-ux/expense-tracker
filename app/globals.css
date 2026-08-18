@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+:root { color-scheme: light; }
+body { margin: 0; background: #f6f7fb; color: #172033; font-family: "Noto Sans Thai", "Leelawadee UI", Tahoma, Arial, sans-serif; }
+button, input, select, textarea { font: inherit; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+button, input, select, textarea { min-height: 44px; }
+
+button { touch-action: manipulation; }
+
+@media (max-width: 640px) {
+  body { overflow-x: hidden; }
+}
