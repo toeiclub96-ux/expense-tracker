@@ -1,14 +1,31 @@
 @import 'tailwindcss';
 
+/* Class-based dark mode: the `dark:` variant applies whenever <html> has .dark */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root { color-scheme: light; }
-body { margin: 0; background: #f6f7fb; color: #172033; font-family: "Noto Sans Thai", "Leelawadee UI", Tahoma, Arial, sans-serif; }
+.dark { color-scheme: dark; background-color: #09090b; color: #f4f4f5; }
+
+body {
+  margin: 0;
+  background: #f6f7f9;
+  color: #172033;
+  font-family: "Noto Sans Thai", "Leelawadee UI", Tahoma, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
 button, input, select, textarea { font: inherit; }
 
 html { -webkit-text-size-adjust: 100%; }
 
+/* Touch-friendly targets on every interactive element */
 button, input, select, textarea { min-height: 44px; }
 
-button { touch-action: manipulation; }
+button { touch-action: manipulation; cursor: pointer; }
+
+/* Visible keyboard focus without fighting the custom input rings */
+button:focus-visible { outline: 2px solid rgb(99 102 241 / 0.55); outline-offset: 2px; }
 
 @media (max-width: 640px) {
   body { overflow-x: hidden; }

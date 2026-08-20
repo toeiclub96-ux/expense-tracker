@@ -1,8 +1,9 @@
-﻿'use client'
+'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { ThemeToggle } from './theme-toggle'
 
 type Transaction = {
   id: number
@@ -23,21 +24,48 @@ const categories = [
   'อื่น ๆ',
 ]
 
+/* ------------------------------------------------------------------ */
+/* Shared styles (Tailwind scans these literals, keep them complete)   */
+/* ------------------------------------------------------------------ */
+
+const cardClass =
+  'rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/80 dark:bg-zinc-900 dark:ring-zinc-800'
+
+const fieldClass =
+  'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-base outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-100 dark:focus:border-indigo-500'
+
+/* Larger rounded fields for the auth screen */
+const authFieldClass =
+  'mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-100 dark:focus:border-indigo-500'
+
+const primaryButtonClass =
+  'bg-indigo-600 font-bold text-white transition hover:bg-indigo-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400'
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
 const pad = (value: number) => String(value).padStart(2, '0')
 
 const dateKey = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )}`
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 
 const monthKey = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}`
 
+/* First day of the month, e.g. 2026-08-01 (used as budgets.month). */
+const monthFirstDay = (date: Date) => `${monthKey(date)}-01`
+
+/* Full money format with baht symbol and satangs, e.g. ฿327.50 */
 const money = (amount: number) =>
   `\u0E3F${amount.toLocaleString('th-TH', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`
+
+/* Clean integer-only format for calendar cells, e.g. 327 (no ฿, no decimals). */
+const calendarAmount = (amount: number) =>
+  Math.round(amount).toLocaleString('th-TH', { maximumFractionDigits: 0 })
 
 /* =========================================================
    AUTH SCREEN
@@ -88,9 +116,14 @@ function AuthScreen() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 px-4 py-6 sm:px-6 lg:flex lg:items-center lg:justify-center lg:py-10">
-      <div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-2xl lg:grid-cols-2">
-        <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 p-7 text-white sm:p-10 lg:min-h-[680px] lg:p-12">
+    <main className="relative min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 px-4 py-6 sm:px-6 lg:flex lg:items-center lg:justify-center lg:py-10">
+      {/* Theme toggle in the top screen corner */}
+      <div className="absolute right-4 top-4 z-20">
+        <ThemeToggle variant="glass" />
+      </div>
+
+      <div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-2xl lg:grid-cols-2 dark:bg-zinc-900 dark:ring-1 dark:ring-zinc-800">
+        <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 p-7 text-white sm:p-10 lg:min-h-[680px] lg:p-12 dark:from-blue-700 dark:via-indigo-800 dark:to-purple-900">
           <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
           <div className="absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-fuchsia-300/20 blur-3xl" />
 
@@ -124,49 +157,49 @@ function AuthScreen() {
           </div>
         </section>
 
-        <section className="flex items-center bg-white p-6 sm:p-10 lg:min-h-[680px] lg:p-12">
+        <section className="flex items-center bg-white p-6 sm:p-10 lg:min-h-[680px] lg:p-12 dark:bg-zinc-900">
           <div className="mx-auto w-full max-w-md">
             <div className="mb-8 lg:hidden">
-              <p className="text-sm font-black tracking-widest text-indigo-600">EXPENSE TRACKER</p>
+              <p className="text-sm font-black tracking-widest text-indigo-600 dark:text-indigo-400">EXPENSE TRACKER</p>
             </div>
 
             <div className="mb-8">
-              <p className="mb-2 text-sm font-bold text-indigo-600">{mode === 'login' ? 'ยินดีต้อนรับกลับ' : 'เริ่มต้นใช้งาน'}</p>
-              <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
+              <p className="mb-2 text-sm font-bold text-indigo-600 dark:text-indigo-400">{mode === 'login' ? 'ยินดีต้อนรับกลับ' : 'เริ่มต้นใช้งาน'}</p>
+              <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-100">
                 {mode === 'login' ? 'เข้าสู่ระบบ 👋' : 'สร้างบัญชีของคุณ'}
               </h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">
                 {mode === 'login' ? 'เข้าสู่ระบบเพื่อดูและจัดการรายจ่ายของคุณ' : 'เริ่มต้นจัดการรายจ่ายของคุณอย่างเป็นระบบ'}
               </p>
             </div>
 
             <form onSubmit={submit} className="space-y-5">
-              <label htmlFor="email" className="block text-sm font-bold text-slate-700">
+              <label htmlFor="email" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">
                 อีเมล
-                <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100" />
+                <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" className={authFieldClass} />
               </label>
 
-              <label htmlFor="password" className="block text-sm font-bold text-slate-700">
+              <label htmlFor="password" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">
                 รหัสผ่าน
-                <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="กรอกรหัสผ่าน" className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100" />
+                <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="กรอกรหัสผ่าน" className={authFieldClass} />
               </label>
 
-              <button type="submit" disabled={loading} className="min-h-12 w-full rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 font-bold text-white shadow-lg shadow-indigo-200 transition hover:-translate-y-0.5 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={loading} className={`min-h-12 w-full rounded-2xl px-4 py-3 shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 hover:shadow-xl ${primaryButtonClass}`}>
                 {loading ? 'กำลังดำเนินการ...' : mode === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี'}
               </button>
             </form>
 
-            {error && <div className="mt-5 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm leading-6 text-rose-700">{error}</div>}
-            {message && <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-700">{message}</div>}
+            {error && <div className="mt-5 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm leading-6 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>}
+            {message && <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{message}</div>}
 
-            <div className="mt-8 border-t border-slate-100 pt-6 text-center">
-              <p className="text-sm text-slate-500">{mode === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}</p>
-              <button type="button" onClick={toggleMode} className="mt-2 min-h-11 font-bold text-indigo-600 transition hover:text-purple-600">
+            <div className="mt-8 border-t border-slate-100 pt-6 text-center dark:border-zinc-800">
+              <p className="text-sm text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}</p>
+              <button type="button" onClick={toggleMode} className="mt-2 min-h-11 font-bold text-indigo-600 transition hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">
                 {mode === 'login' ? 'สร้างบัญชีใหม่' : 'กลับไปเข้าสู่ระบบ'}
               </button>
             </div>
 
-            <p className="mt-8 text-center text-xs leading-5 text-slate-400">
+            <p className="mt-8 text-center text-xs leading-5 text-slate-400 dark:text-zinc-500">
               ข้อมูลทางการเงินของคุณได้รับการปกป้องด้วย Supabase Authentication และ RLS
             </p>
           </div>
@@ -182,14 +215,13 @@ function AuthScreen() {
 
 function CalendarApp({ user }: { user: User }) {
   const today = new Date()
+  const todayKey = dateKey(today)
 
   const [month, setMonth] = useState(
     new Date(today.getFullYear(), today.getMonth(), 1),
   )
 
-  const [transactions, setTransactions] = useState<
-    Transaction[]
-  >([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
 
   const [form, setForm] = useState({
     date: dateKey(today),
@@ -198,9 +230,7 @@ function CalendarApp({ user }: { user: User }) {
     note: '',
   })
 
-  const [editingId, setEditingId] = useState<number | null>(
-    null,
-  )
+  const [editingId, setEditingId] = useState<number | null>(null)
 
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -209,23 +239,14 @@ function CalendarApp({ user }: { user: User }) {
 
   const [budget, setBudget] = useState('')
   const [budgetDraft, setBudgetDraft] = useState('')
+  const [budgetSaving, setBudgetSaving] = useState(false)
 
-  const [selectedDate, setSelectedDate] = useState(
-    dateKey(today),
-  )
+  const [selectedDate, setSelectedDate] = useState(dateKey(today))
 
   const range = useMemo(
     () => ({
-      start: `${month.getFullYear()}-${pad(
-        month.getMonth() + 1,
-      )}-01`,
-      end: dateKey(
-        new Date(
-          month.getFullYear(),
-          month.getMonth() + 1,
-          0,
-        ),
-      ),
+      start: `${month.getFullYear()}-${pad(month.getMonth() + 1)}-01`,
+      end: dateKey(new Date(month.getFullYear(), month.getMonth() + 1, 0)),
     }),
     [month],
   )
@@ -237,73 +258,82 @@ function CalendarApp({ user }: { user: User }) {
   const totals = transactions.reduce<Record<string, number>>(
     (result, transaction) => {
       result[transaction.date] =
-        (result[transaction.date] || 0) +
-        Number(transaction.amount)
-
+        (result[transaction.date] || 0) + Number(transaction.amount)
       return result
     },
     {},
   )
 
   const totalMonth = transactions.reduce(
-    (sum, transaction) =>
-      sum + Number(transaction.amount),
+    (sum, transaction) => sum + Number(transaction.amount),
     0,
   )
 
   const budgetNumber = Number(budget) || 0
+  const remaining = budgetNumber - totalMonth
 
-  const usage =
-    budgetNumber > 0
-      ? (totalMonth / budgetNumber) * 100
-      : 0
-
+  const usage = budgetNumber > 0 ? (totalMonth / budgetNumber) * 100 : 0
   const progress = Math.min(usage, 100)
 
   const progressClass =
-    usage > 100
-      ? 'bg-rose-500'
-      : usage > 80
-        ? 'bg-orange-400'
-        : 'bg-emerald-500'
+    usage > 100 ? 'bg-rose-500' : usage > 80 ? 'bg-orange-400' : 'bg-emerald-500'
 
   /* ---------------------------------------------------------
-     LOAD BUDGET
+     LOAD BUDGET (Supabase table: budgets)
   --------------------------------------------------------- */
 
   useEffect(() => {
-    const key = `expense-budget:${user.id}:${monthKey(
-      month,
-    )}`
+    let active = true
 
-    const stored =
-      typeof window !== 'undefined'
-        ? localStorage.getItem(key) || ''
-        : ''
+    async function loadBudget() {
+      if (!user?.id) return
 
-    setBudget(stored)
-    setBudgetDraft(stored)
+      try {
+        const { data, error } = await supabase
+          .from('budgets')
+          .select('amount')
+          .eq('user_id', user.id)
+          .eq('month', monthFirstDay(month))
+          .maybeSingle()
+
+        if (error) throw error
+
+        if (!active) return
+
+        const value = data ? String(data.amount) : ''
+        setBudget(value)
+        setBudgetDraft(value)
+      } catch (error) {
+        console.error('Failed to load budget:', error)
+
+        if (active) {
+          setMessage('โหลดงบประมาณไม่สำเร็จ')
+        }
+      }
+    }
+
+    void loadBudget()
+
+    return () => {
+      active = false
+    }
   }, [user.id, month])
 
   /* ---------------------------------------------------------
      FETCH TRANSACTIONS
-     IMPORTANT:
-     Never fetch until user/session exists.
+     IMPORTANT: Never fetch until user/session exists.
   --------------------------------------------------------- */
 
   useEffect(() => {
     let active = true
 
     async function loadTransactions() {
-      /*
-       * HARD GUARD
-       */
+      /* HARD GUARD */
       if (!user?.id) {
         if (active) {
           setTransactions([])
           setLoading(false)
         }
-
         return
       }
 
@@ -311,68 +341,43 @@ function CalendarApp({ user }: { user: User }) {
       setMessage('')
 
       try {
-        /*
-         * Check Supabase Session again before querying.
-         */
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession()
+        /* Check Supabase Session again before querying. */
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession()
 
-        if (sessionError) {
-          throw sessionError
-        }
+        if (sessionError) throw sessionError
 
-        /*
-         * Session expired / logout happened.
-         */
+        /* Session expired / logout happened. */
         if (!session?.user?.id) {
           if (active) {
             setTransactions([])
             setLoading(false)
           }
-
           return
         }
 
         const currentUserId = session.user.id
 
-        /*
-         * Fetch only current user's data.
-         */
+        /* Fetch only current user's data for the visible month. */
         const { data, error } = await supabase
           .from('transactions')
-          .select(
-            'id,user_id,date,amount,category,note,created_at',
-          )
+          .select('id,user_id,date,amount,category,note,created_at')
           .eq('user_id', currentUserId)
           .gte('date', range.start)
           .lte('date', range.end)
           .order('date')
-          .order('created_at', {
-            ascending: false,
-          })
+          .order('created_at', { ascending: false })
 
-        if (error) {
-          throw error
-        }
+        if (error) throw error
 
         if (active) {
-          setTransactions(
-            (data ?? []) as Transaction[],
-          )
+          setTransactions((data ?? []) as Transaction[])
         }
       } catch (error) {
-        console.error(
-          'Failed to load transactions:',
-          error,
-        )
+        console.error('Failed to load transactions:', error)
 
         if (active) {
           setTransactions([])
-          setMessage(
-            'โหลดรายการรายจ่ายไม่สำเร็จ',
-          )
+          setMessage('โหลดรายการรายจ่ายไม่สำเร็จ')
         }
       } finally {
         if (active) {
@@ -393,10 +398,7 @@ function CalendarApp({ user }: { user: User }) {
   --------------------------------------------------------- */
 
   useEffect(() => {
-    if (
-      selectedDate < range.start ||
-      selectedDate > range.end
-    ) {
+    if (selectedDate < range.start || selectedDate > range.end) {
       setSelectedDate(range.start)
     }
   }, [range.start, range.end, selectedDate])
@@ -405,21 +407,14 @@ function CalendarApp({ user }: { user: User }) {
      SAVE / UPDATE
   --------------------------------------------------------- */
 
-  async function saveTransaction(
-    event: FormEvent<HTMLFormElement>,
-  ) {
+  async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (saving) return
 
-    /*
-     * Guard before write.
-     */
+    /* Guard before write. */
     if (!user?.id) {
-      setMessage(
-        'กรุณาเข้าสู่ระบบก่อนบันทึกรายจ่าย',
-      )
-
+      setMessage('กรุณาเข้าสู่ระบบก่อนบันทึกรายจ่าย')
       return
     }
 
@@ -445,21 +440,12 @@ function CalendarApp({ user }: { user: User }) {
       } else {
         result = await supabase
           .from('transactions')
-          .insert({
-            ...payload,
-            user_id: user.id,
-          })
+          .insert({ ...payload, user_id: user.id })
       }
 
-      if (result.error) {
-        throw result.error
-      }
+      if (result.error) throw result.error
 
-      setMessage(
-        editingId !== null
-          ? 'แก้ไขรายการแล้ว ✓'
-          : 'บันทึกรายการแล้ว ✓',
-      )
+      setMessage(editingId !== null ? 'แก้ไขรายการแล้ว ✓' : 'บันทึกรายการแล้ว ✓')
 
       setEditingId(null)
 
@@ -471,38 +457,23 @@ function CalendarApp({ user }: { user: User }) {
 
       setSelectedDate(form.date)
 
-      /*
-       * Refresh current month.
-       */
+      /* Refresh current month. */
       const { data, error } = await supabase
         .from('transactions')
-        .select(
-          'id,user_id,date,amount,category,note,created_at',
-        )
+        .select('id,user_id,date,amount,category,note,created_at')
         .eq('user_id', user.id)
         .gte('date', range.start)
         .lte('date', range.end)
         .order('date')
-        .order('created_at', {
-          ascending: false,
-        })
+        .order('created_at', { ascending: false })
 
       if (!error) {
-        setTransactions(
-          (data ?? []) as Transaction[],
-        )
+        setTransactions((data ?? []) as Transaction[])
       }
     } catch (error) {
-      console.error(
-        'Save transaction failed:',
-        error,
-      )
+      console.error('Save transaction failed:', error)
 
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'บันทึกรายการไม่สำเร็จ',
-      )
+      setMessage(error instanceof Error ? error.message : 'บันทึกรายการไม่สำเร็จ')
     } finally {
       setSaving(false)
     }
@@ -515,9 +486,7 @@ function CalendarApp({ user }: { user: User }) {
   async function deleteTransaction(id: number) {
     if (!user?.id) return
 
-    const confirmed = window.confirm(
-      'ยืนยันการลบรายการนี้หรือไม่?',
-    )
+    const confirmed = window.confirm('ยืนยันการลบรายการนี้หรือไม่?')
 
     if (!confirmed) return
 
@@ -533,9 +502,7 @@ function CalendarApp({ user }: { user: User }) {
     }
 
     setTransactions((current) =>
-      current.filter(
-        (transaction) => transaction.id !== id,
-      ),
+      current.filter((transaction) => transaction.id !== id),
     )
 
     setMessage('ลบรายการแล้ว ✓')
@@ -557,36 +524,50 @@ function CalendarApp({ user }: { user: User }) {
 
     setSelectedDate(transaction.date)
 
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth',
-    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   /* ---------------------------------------------------------
      BUDGET
   --------------------------------------------------------- */
 
-  function saveBudget() {
-    if (!user?.id) return
+  async function saveBudget() {
+    if (!user?.id || budgetSaving) return
 
     const value = Number(budgetDraft)
 
-    if (
-      value < 0 ||
-      !Number.isFinite(value)
-    ) {
+    if (value < 0 || !Number.isFinite(value)) {
+      setMessage('กรุณากรอกงบประมาณเป็นตัวเลข')
       return
     }
 
-    const key = `expense-budget:${user.id}:${monthKey(
-      month,
-    )}`
+    setBudgetSaving(true)
+    setMessage('')
 
-    localStorage.setItem(key, String(value))
+    try {
+      /* Upsert: one budget per user per month (unique user_id,month). */
+      const { error } = await supabase
+        .from('budgets')
+        .upsert(
+          {
+            user_id: user.id,
+            month: monthFirstDay(month),
+            amount: value,
+          },
+          { onConflict: 'user_id,month' },
+        )
 
-    setBudget(String(value))
-    setMessage('บันทึกงบประมาณแล้ว ✓')
+      if (error) throw error
+
+      setBudget(String(value))
+      setMessage('บันทึกงบประมาณแล้ว ✓')
+    } catch (error) {
+      console.error('Save budget failed:', error)
+
+      setMessage(error instanceof Error ? error.message : 'บันทึกงบประมาณไม่สำเร็จ')
+    } finally {
+      setBudgetSaving(false)
+    }
   }
 
   /* ---------------------------------------------------------
@@ -596,15 +577,14 @@ function CalendarApp({ user }: { user: User }) {
   async function exportCsv() {
     if (!user?.id) return
 
+    /* Export only the currently viewed month so the CSV content matches its filename. */
     const { data, error } = await supabase
       .from('transactions')
-      .select(
-        'date,amount,category,note',
-      )
+      .select('date,amount,category,note')
       .eq('user_id', user.id)
-      .order('date', {
-        ascending: false,
-      })
+      .gte('date', range.start)
+      .lte('date', range.end)
+      .order('date', { ascending: false })
 
     if (error) {
       setMessage(error.message)
@@ -624,31 +604,17 @@ function CalendarApp({ user }: { user: User }) {
     const csv =
       '\ufeff' +
       rows
-        .map((row) =>
-          row
-            .map(
-              (value) =>
-                `"${String(value).replaceAll(
-                  '"',
-                  '""',
-                )}"`,
-            )
-            .join(','),
-        )
+        .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))
         .join('\r\n')
 
-    const blob = new Blob([csv], {
-      type: 'text/csv;charset=utf-8;',
-    })
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
 
     const url = URL.createObjectURL(blob)
 
     const anchor = document.createElement('a')
 
     anchor.href = url
-    anchor.download = `expense-report-${monthKey(
-      month,
-    )}.csv`
+    anchor.download = `expense-report-${monthKey(month)}.csv`
 
     document.body.appendChild(anchor)
     anchor.click()
@@ -666,66 +632,58 @@ function CalendarApp({ user }: { user: User }) {
   }
 
   /* ---------------------------------------------------------
-     CALENDAR
+     CALENDAR GEOMETRY
   --------------------------------------------------------- */
 
-  const firstDay = new Date(
-    month.getFullYear(),
-    month.getMonth(),
-    1,
-  ).getDay()
+  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
 
-  const days = new Date(
-    month.getFullYear(),
-    month.getMonth() + 1,
-    0,
-  ).getDate()
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
 
   const cells = [
     ...Array(firstDay).fill(null),
-    ...Array.from(
-      { length: days },
-      (_, index) => index + 1,
-    ),
+    ...Array.from({ length: days }, (_, index) => index + 1),
   ]
 
-  const monthLabel = month.toLocaleDateString(
-    'th-TH',
-    {
-      month: 'long',
-      year: 'numeric',
-    },
-  )
+  const monthLabel = month.toLocaleDateString('th-TH', {
+    month: 'long',
+    year: 'numeric',
+  })
 
   return (
-    <main className="min-h-screen bg-[#f7f8fb] p-4 text-slate-900 md:p-8">
+    <main className="min-h-screen bg-[#f6f7f9] p-4 pb-10 text-slate-900 transition-colors dark:bg-zinc-950 dark:text-zinc-100 md:p-8">
       <div className="mx-auto max-w-7xl">
         {/* HEADER */}
 
-        <header className="mb-6 flex items-center justify-between gap-3 sm:gap-6">
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold tracking-[0.2em] text-rose-500 sm:text-xs">
-              EXPENSE TRACKER
-            </p>
+        <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold tracking-[0.2em] text-indigo-500 sm:text-xs dark:text-indigo-400">
+                EXPENSE TRACKER
+              </p>
 
-            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">
-              Financial Dashboard
-            </h1>
+              <h1 className="mt-1 text-2xl font-black leading-tight tracking-tight sm:text-3xl md:text-4xl">
+                Financial Dashboard
+              </h1>
 
-            <p className="mt-1 max-w-full truncate text-xs text-slate-500 sm:text-sm">
-              {user.email}
-            </p>
+              <p className="mt-1 truncate text-xs text-slate-500 sm:text-sm dark:text-zinc-400">
+                {user.email}
+              </p>
+            </div>
+
+            {/* Theme toggle: top-right corner of the screen */}
+            <ThemeToggle />
           </div>
 
-          <div className="w-[132px] shrink-0 rounded-2xl bg-white px-3 py-2.5 shadow-sm ring-1 ring-slate-100 sm:w-[170px] sm:px-4 sm:py-3">
-            <p className="text-[10px] font-semibold text-slate-500 sm:text-xs">
+          {/* MONTHLY SPEND — full-width stat bar on mobile, compact card on desktop */}
+          <section className={`flex items-center justify-between gap-6 px-5 py-4 ${cardClass.replace('rounded-3xl', 'rounded-2xl')} lg:w-[240px]`}>
+            <p className="shrink-0 text-xs font-semibold text-slate-500 dark:text-zinc-400">
               ใช้จ่ายเดือนนี้
             </p>
 
-            <p className="mt-0.5 truncate text-xl font-black leading-tight text-rose-600 sm:text-2xl">
+            <p className="truncate text-xl font-black tabular-nums leading-tight text-indigo-600 sm:text-2xl dark:text-indigo-400">
               {money(totalMonth)}
             </p>
-          </div>
+          </section>
         </header>
 
         {/* MAIN: ปฏิทินก่อนบนมือถือ */}
@@ -733,75 +691,48 @@ function CalendarApp({ user }: { user: User }) {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 xl:gap-6">
           {/* CALENDAR */}
 
-          <section className="order-3 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-slate-100 sm:p-4 md:p-6 lg:order-2 lg:col-span-2">
+          <section className={`order-3 p-3 sm:p-4 md:p-6 ${cardClass} lg:order-2 lg:col-span-2`}>
             <div className="mb-5 flex items-center justify-between">
               <button
-                onClick={() =>
-                  setMonth(
-                    new Date(
-                      month.getFullYear(),
-                      month.getMonth() - 1,
-                      1,
-                    ),
-                  )
-                }
-                className="min-h-11 min-w-11 rounded-xl px-3 py-2 transition hover:bg-slate-100"
+                onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                aria-label="เดือนก่อนหน้า"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg text-slate-500 transition hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
                 ←
               </button>
 
               <div className="text-center">
-                <h2 className="text-xl font-black">
-                  {monthLabel}
-                </h2>
+                <h2 className="text-xl font-black sm:text-2xl">{monthLabel}</h2>
 
-                <p className="text-xs text-slate-400">
-                  คลิกวันที่เพื่อดูรายการ
+                <p className="mt-0.5 text-xs text-slate-400 dark:text-zinc-500">
+                  แตะวันที่เพื่อดูรายจ่าย
                 </p>
               </div>
 
               <button
-                onClick={() =>
-                  setMonth(
-                    new Date(
-                      month.getFullYear(),
-                      month.getMonth() + 1,
-                      1,
-                    ),
-                  )
-                }
-                className="min-h-11 min-w-11 rounded-xl px-3 py-2 transition hover:bg-slate-100"
+                onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                aria-label="เดือนถัดไป"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg text-slate-500 transition hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
                 →
               </button>
             </div>
 
-            <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold text-slate-400 sm:gap-1.5 sm:text-xs md:gap-2">
-              {[
-                'อา',
-                'จ',
-                'อ',
-                'พ',
-                'พฤ',
-                'ศ',
-                'ส',
-              ].map((day) => (
-                <div key={day} className="py-2">
-                  {day}
-                </div>
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 sm:gap-1.5 sm:text-xs dark:text-zinc-500">
+              {['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((day) => (
+                <div key={day} className="py-2">{day}</div>
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5 md:gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {cells.map((day, index) => {
                 const key = day
-                  ? `${month.getFullYear()}-${pad(
-                      month.getMonth() + 1,
-                    )}-${pad(day)}`
+                  ? `${month.getFullYear()}-${pad(month.getMonth() + 1)}-${pad(day)}`
                   : ''
 
-                const active =
-                  key === selectedDate
+                const active = key === selectedDate
+                const isToday = key === todayKey
+                const total = totals[key]
 
                 return (
                   <button
@@ -812,34 +743,31 @@ function CalendarApp({ user }: { user: User }) {
                       if (!day) return
 
                       setSelectedDate(key)
-
-                      setForm((current) => ({
-                        ...current,
-                        date: key,
-                      }))
+                      setForm((current) => ({ ...current, date: key }))
                     }}
-                    className={`min-h-14 rounded-lg border p-1.5 text-left text-xs transition sm:min-h-20 sm:rounded-xl sm:p-2 sm:text-sm md:min-h-24 ${
+                    className={`min-h-14 rounded-lg p-1.5 text-left transition sm:min-h-20 sm:rounded-xl sm:p-2 md:min-h-24 ${
                       active
-                        ? 'border-blue-400 bg-blue-50'
-                        : 'border-slate-100 bg-white hover:border-slate-300'
+                        ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-500/15 dark:ring-indigo-500/60'
+                        : 'hover:bg-slate-50 dark:hover:bg-zinc-800/70'
                     } disabled:cursor-default`}
                   >
                     {day && (
                       <>
-                        <div className="text-sm font-bold">
+                        <div className={`text-xs font-bold sm:text-sm ${isToday ? 'text-indigo-600 dark:text-indigo-400' : ''}`}>
                           {day}
                         </div>
 
+                        {isToday && (
+                          <span className="mx-auto mt-1 block h-1 w-1 rounded-full bg-indigo-500" />
+                        )}
+
+                        {/* Integer-only amount, no ฿ and no decimals */}
                         <div
-                          className={`mt-2 text-xs font-black ${
-                            totals[key]
-                              ? 'text-rose-600'
-                              : 'text-slate-300'
+                          className={`mt-1 truncate text-[10px] font-bold tabular-nums sm:mt-2 sm:text-xs ${
+                            total ? 'text-rose-600 dark:text-rose-400' : 'text-slate-300 dark:text-zinc-600'
                           }`}
                         >
-                          {totals[key]
-                            ? money(totals[key])
-                            : '—'}
+                          {total ? calendarAmount(total) : '—'}
                         </div>
                       </>
                     )}
@@ -849,7 +777,7 @@ function CalendarApp({ user }: { user: User }) {
             </div>
 
             {loading && (
-              <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
+              <div className="mt-4 flex items-center gap-2 text-xs text-slate-400 dark:text-zinc-500">
                 <div className="h-3 w-3 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-500" />
 
                 กำลังโหลดรายการ...
@@ -859,136 +787,111 @@ function CalendarApp({ user }: { user: User }) {
 
           {/* SUMMARY */}
           <section className="contents">
+            {/* BUDGET INPUT */}
+            <div className={`order-6 p-5 ${cardClass.replace('rounded-3xl', 'rounded-2xl')}`}>
+              <p className="text-sm font-bold text-slate-700 dark:text-zinc-300">งบประมาณเดือนนี้</p>
 
-            <div className="order-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-              <p className="text-sm text-slate-500">งบประมาณเดือนนี้</p>
-              <div className="mt-2 flex gap-2">
-                <input value={budgetDraft} onChange={(event) => setBudgetDraft(event.target.value)} type="number" min="0" step="0.01" placeholder="10,000" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base outline-none focus:border-indigo-500" />
-                <button onClick={saveBudget} className="min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white">บันทึก</button>
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={budgetDraft}
+                  onChange={(event) => setBudgetDraft(event.target.value)}
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="decimal"
+                  placeholder="เช่น 15000"
+                  className={`min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-base outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-100`}
+                />
+
+                <button
+                  onClick={saveBudget}
+                  disabled={budgetSaving}
+                  className={`shrink-0 rounded-xl px-5 text-sm ${primaryButtonClass}`}
+                >
+                  {budgetSaving ? 'กำลังบันทึก...' : 'บันทึก'}
+                </button>
               </div>
             </div>
 
-            <div className="order-7 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
-              <p className="text-sm text-slate-500">สถานะงบประมาณ</p>
-              <p className={`mt-1 text-2xl font-black ${usage > 100 ? 'text-rose-600' : usage > 80 ? 'text-orange-500' : 'text-emerald-600'}`}>
+            {/* BUDGET STATUS */}
+            <div className={`order-7 p-5 ${cardClass.replace('rounded-3xl', 'rounded-2xl')}`}>
+              <p className="text-sm font-bold text-slate-700 dark:text-zinc-300">สถานะงบประมาณ</p>
+
+              <p className={`mt-1 text-2xl font-black tabular-nums ${usage > 100 ? 'text-rose-600 dark:text-rose-400' : usage > 80 ? 'text-orange-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {budgetNumber ? `${usage.toFixed(0)}%` : 'ยังไม่ได้ตั้งงบประมาณ'}
               </p>
-              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                 <div className={`h-full rounded-full transition-all ${progressClass}`} style={{ width: `${progress}%` }} />
               </div>
+
+              {budgetNumber > 0 && (
+                <p className={`mt-3 text-xs font-semibold tabular-nums ${remaining >= 0 ? 'text-slate-500 dark:text-zinc-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {remaining >= 0
+                    ? `คงเหลือ ${money(remaining)}`
+                    : `เกินงบ ${money(-remaining)}`}
+                </p>
+              )}
             </div>
           </section>
 
           {/* SIDEBAR */}
-
           <aside className="contents">
             {/* FORM */}
-
-            <section className="order-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 lg:col-span-1">
-              <div className="mb-4 flex items-center justify-between">
+            <section className={`order-4 p-5 ${cardClass}`}>
+              <div className="mb-4 flex items-center justify-between gap-3">
                 <h2 className="text-lg font-black">
-                  {editingId !== null
-                    ? 'แก้ไขรายจ่าย'
-                    : 'บันทึกรายจ่าย'}
+                  {editingId !== null ? 'แก้ไขรายจ่าย' : 'บันทึกรายจ่าย'}
                 </h2>
 
                 {editingId !== null && (
                   <button
                     onClick={() => {
                       setEditingId(null)
-
-                      setForm((current) => ({
-                        ...current,
-                        amount: '',
-                        note: '',
-                      }))
+                      setForm((current) => ({ ...current, amount: '', note: '' }))
                     }}
-                    className="text-xs font-bold text-slate-500"
+                    className="text-xs font-bold text-slate-500 transition hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
                   >
                     ยกเลิก
                   </button>
                 )}
               </div>
 
-              <form
-                onSubmit={saveTransaction}
-                className="space-y-3"
-              >
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      date: event.target.value,
-                    })
-                  }
-                  required
-                  className="min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-indigo-500"
-                />
+              <form onSubmit={saveTransaction} className="space-y-3">
+                <input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required className={fieldClass} />
 
                 <input
                   type="number"
                   min="0.01"
                   step="0.01"
+                  inputMode="decimal"
                   value={form.amount}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      amount: event.target.value,
-                    })
-                  }
+                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
                   required
                   placeholder="จำนวนเงิน"
-                  className="min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-indigo-500"
+                  className={fieldClass}
                 />
 
-                <select
-                  value={form.category}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      category: event.target.value,
-                    })
-                  }
-                  className="min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-indigo-500"
-                >
+                <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className={fieldClass}>
                   {categories.map((category) => (
-                    <option
-                      key={category}
-                      value={category}
-                    >
-                      {category}
-                    </option>
+                    <option key={category} value={category}>{category}</option>
                   ))}
                 </select>
 
                 <textarea
                   value={form.note}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      note: event.target.value,
-                    })
-                  }
+                  onChange={(event) => setForm({ ...form, note: event.target.value })}
                   rows={3}
                   placeholder="หมายเหตุ"
-                  className="min-h-11 w-full rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-indigo-500"
+                  className={`${fieldClass} resize-none`}
                 />
 
-                <button
-                  disabled={saving}
-                  className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 font-black text-white shadow-md transition hover:shadow-lg disabled:opacity-50"
-                >
-                  {saving
-                    ? 'กำลังบันทึก...'
-                    : editingId !== null
-                      ? 'บันทึกการแก้ไข'
-                      : 'บันทึกรายจ่าย'}
+                <button disabled={saving} className={`w-full rounded-xl py-3 shadow-md shadow-indigo-600/20 ${primaryButtonClass}`}>
+                  {saving ? 'กำลังบันทึก...' : editingId !== null ? 'บันทึกการแก้ไข' : 'บันทึกรายจ่าย'}
                 </button>
 
                 {message && (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-center text-sm font-medium text-slate-500 dark:text-zinc-400">
                     {message}
                   </p>
                 )}
@@ -996,94 +899,69 @@ function CalendarApp({ user }: { user: User }) {
             </section>
 
             {/* SELECTED DAY */}
+            <section className={`order-5 p-5 ${cardClass}`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-black">รายการวันที่เลือก</h2>
 
-            <section className="order-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 lg:col-span-1">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-lg font-black">
-                  รายการวันที่เลือก
-                </h2>
-
-                <span className="text-xs font-bold text-slate-400">
+                <span className="shrink-0 text-xs font-bold tabular-nums text-slate-400 dark:text-zinc-500">
                   {selectedDate}
                 </span>
               </div>
 
               {selectedTransactions.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-400">
-                  ไม่มีรายการ
-                </p>
+                <p className="py-6 text-center text-sm text-slate-400 dark:text-zinc-500">ไม่มีรายการ</p>
               ) : (
-                <div className="space-y-2">
-                  {selectedTransactions.map(
-                    (transaction) => (
-                      <div
-                        key={transaction.id}
-                        className="rounded-xl border border-slate-100 p-3"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="font-bold">
-                              {transaction.category}
-                            </p>
+                <div className="space-y-2.5">
+                  {selectedTransactions.map((transaction) => (
+                    <div key={transaction.id} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-bold">{transaction.category}</p>
 
-                            <p className="text-xs text-slate-500">
-                              {transaction.note ||
-                                'ไม่มีโน้ต'}
-                            </p>
-                          </div>
-
-                          <p className="whitespace-nowrap font-black text-rose-600">
-                            {money(
-                              Number(
-                                transaction.amount,
-                              ),
-                            )}
+                          <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-zinc-400">
+                            {transaction.note || 'ไม่มีโน้ต'}
                           </p>
                         </div>
 
-                        <div className="mt-3 flex gap-2">
-                          <button
-                            onClick={() =>
-                              editTransaction(
-                                transaction,
-                              )
-                            }
-                            className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold transition hover:bg-slate-200"
-                          >
-                            แก้ไข
-                          </button>
-
-                          <button
-                            onClick={() =>
-                              deleteTransaction(
-                                transaction.id,
-                              )
-                            }
-                            className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
-                          >
-                            ลบ
-                          </button>
-                        </div>
+                        <p className="shrink-0 whitespace-nowrap font-black tabular-nums text-rose-600 dark:text-rose-400">
+                          {money(Number(transaction.amount))}
+                        </p>
                       </div>
-                    ),
-                  )}
+
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          onClick={() => editTransaction(transaction)}
+                          className="flex-1 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm ring-1 ring-slate-200/80 transition hover:bg-slate-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+                        >
+                          แก้ไข
+                        </button>
+
+                        <button
+                          onClick={() => deleteTransaction(transaction.id)}
+                          className="flex-1 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-rose-600 shadow-sm ring-1 ring-rose-200/70 transition hover:bg-rose-50 dark:bg-zinc-900 dark:text-rose-400 dark:ring-rose-500/30 dark:hover:bg-rose-500/10"
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>
           </aside>
 
           {/* SYSTEM ACTIONS: ด้านล่างสุดบนมือถือ */}
-          <section className="order-8 flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-100 sm:flex-row sm:justify-end lg:col-span-3">
+          <section className={`order-8 flex flex-col gap-3 p-4 sm:flex-row sm:justify-end ${cardClass.replace('rounded-3xl', 'rounded-2xl')} lg:col-span-3`}>
             <button
               onClick={exportCsv}
-              className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold shadow-sm transition hover:bg-slate-50 sm:w-auto"
+              className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 sm:w-auto dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               ส่งออก CSV
             </button>
 
             <button
               onClick={logout}
-              className="min-h-11 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-800 sm:w-auto"
+              className="min-h-12 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-700 sm:w-auto dark:bg-zinc-800 dark:hover:bg-zinc-700"
             >
               ออกจากระบบ
             </button>
@@ -1107,18 +985,13 @@ export default function Home() {
 
     async function initializeAuth() {
       try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession()
+        const { data: { session } } = await supabase.auth.getSession()
 
         if (mounted) {
           setUser(session?.user ?? null)
         }
       } catch (error) {
-        console.error(
-          'Auth initialization failed:',
-          error,
-        )
+        console.error('Auth initialization failed:', error)
 
         if (mounted) {
           setUser(null)
@@ -1132,12 +1005,9 @@ export default function Home() {
 
     void initializeAuth()
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!mounted) return
-
         setUser(session?.user ?? null)
       },
     )
@@ -1148,16 +1018,14 @@ export default function Home() {
     }
   }, [])
 
-  /*
-   * NEVER render CalendarApp while auth is unknown.
-   */
+  /* NEVER render CalendarApp while auth is unknown. */
   if (authLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
+      <main className="flex min-h-screen items-center justify-center bg-[#f6f7f9] dark:bg-zinc-950">
         <div className="text-center">
-          <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-600" />
+          <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-600 dark:border-zinc-800 dark:border-t-indigo-500" />
 
-          <p className="text-sm font-medium text-slate-500">
+          <p className="text-sm font-medium text-slate-500 dark:text-zinc-400">
             กำลังตรวจสอบเซสชัน...
           </p>
         </div>
@@ -1165,16 +1033,11 @@ export default function Home() {
     )
   }
 
-  /*
-   * No user = Login / Sign Up.
-   * Calendar is NOT mounted.
-   */
+  /* No user = Login / Sign Up. Calendar is NOT mounted. */
   if (!user?.id) {
     return <AuthScreen />
   }
 
-  /*
-   * Only authenticated users reach CalendarApp.
-   */
+  /* Only authenticated users reach CalendarApp. */
   return <CalendarApp user={user} />
 }
