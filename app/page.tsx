@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { ThemeToggle } from './theme-toggle'
@@ -78,10 +78,18 @@ function AuthScreen() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [forgotPassword, setForgotPassword] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
+
+    /* Client-side validation: passwords must match on signup. */
+    if (mode === 'signup' && password !== confirmPassword) {
+      setError('รหัสผ่านทั้งสองช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง')
+      return
+    }
 
     setLoading(true)
     setError('')
@@ -109,10 +117,36 @@ function AuthScreen() {
     }
   }
 
+  async function sendForgotPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (loading) return
+
+    setLoading(true)
+    setError('')
+    setMessage('')
+
+    try {
+      /* Redirect back to the app root after Supabase handles the password reset. */
+      const redirectTo = `${window.location.origin}/`
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+
+      if (error) throw error
+
+      setMessage('ส่งลิงก์รีเซ็ตรหัสผ่านแล้ว กรุณาตรวจสอบกล่องอีเมลของคุณ')
+    } catch (error) {
+      console.error('Forgot password failed:', error)
+      setError(error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการส่งลิงก์รีเซ็ตรหัสผ่าน')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   function toggleMode() {
     setMode((current) => current === 'login' ? 'signup' : 'login')
     setError('')
     setMessage('')
+    setConfirmPassword('')
   }
 
   return (
@@ -164,40 +198,76 @@ function AuthScreen() {
             </div>
 
             <div className="mb-8">
-              <p className="mb-2 text-sm font-bold text-indigo-600 dark:text-indigo-400">{mode === 'login' ? 'ยินดีต้อนรับกลับ' : 'เริ่มต้นใช้งาน'}</p>
-              <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-100">
-                {mode === 'login' ? 'เข้าสู่ระบบ 👋' : 'สร้างบัญชีของคุณ'}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">
-                {mode === 'login' ? 'เข้าสู่ระบบเพื่อดูและจัดการรายจ่ายของคุณ' : 'เริ่มต้นจัดการรายจ่ายของคุณอย่างเป็นระบบ'}
-              </p>
+              {forgotPassword ? (
+                <>
+                  <button type="button" onClick={() => setForgotPassword(false)} className="mb-3 text-sm font-bold text-indigo-600 transition hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">
+                    ← กลับไปหน้าเข้าสู่ระบบ
+                  </button>
+
+                  <p className="mb-2 text-sm font-bold text-indigo-600 dark:text-indigo-400">รีเซ็ตรหัสผ่าน</p>
+                  <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-100">
+                    ลืมรหัสผ่าน 📧
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">
+                    กรอกอีเมลที่คุณใช้สมัครสมาชิก เราจะส่งลิงก์รีเซ็ตรหัสผ่านไปให้
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mb-2 text-sm font-bold text-indigo-600 dark:text-indigo-400">{mode === 'login' ? 'ยินดีต้อนรับกลับ' : 'เริ่มต้นใช้งาน'}</p>
+                  <h2 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-100">
+                    {mode === 'login' ? 'เข้าสู่ระบบ 👋' : 'สร้างบัญชีของคุณ'}
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">
+                    {mode === 'login' ? 'เข้าสู่ระบบเพื่อดูและจัดการรายจ่ายของคุณ' : 'เริ่มต้นจัดการรายจ่ายของคุณอย่างเป็นระบบ'}
+                  </p>
+                </>
+              )}
             </div>
 
-            <form onSubmit={submit} className="space-y-5">
+            <form onSubmit={forgotPassword ? sendForgotPassword : submit} className="space-y-5" noValidate={!forgotPassword}>
               <label htmlFor="email" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">
                 อีเมล
                 <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" className={authFieldClass} />
               </label>
 
+              {/* Hidden in forgot mode: the new password is set later via the email link, not here. */}
+              {!forgotPassword && (
               <label htmlFor="password" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">
                 รหัสผ่าน
                 <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="กรอกรหัสผ่าน" className={authFieldClass} />
-              </label>
 
-              <button type="submit" disabled={loading} className={`min-h-12 w-full rounded-2xl px-4 py-3 shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 hover:shadow-xl ${primaryButtonClass}`}>
-                {loading ? 'กำลังดำเนินการ...' : mode === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี'}
+                {mode === 'login' && !forgotPassword && (
+                  <button type="button" onClick={() => { setForgotPassword(true); setError(''); setMessage('') }} className="mt-2 block min-h-8 text-sm font-bold text-indigo-600 transition hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">
+                    ลืมรหัสผ่าน?
+                  </button>
+                )}
+              </label>
+              )}
+
+              {mode === 'signup' && (
+                <label htmlFor="confirm-password" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">
+                  ยืนยันรหัสผ่าน
+                  <input id="confirm-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required minLength={6} autoComplete="new-password" placeholder="กรอกรหัสผ่านอีกครั้ง" className={authFieldClass} />
+                </label>
+              )}
+
+              <button type="submit" disabled={loading || (mode === 'signup' && password !== confirmPassword)} className={`min-h-12 w-full rounded-2xl px-4 py-3 shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 hover:shadow-xl ${primaryButtonClass}`}>
+                {loading ? 'กำลังดำเนินการ...' : forgotPassword ? 'ส่งลิงก์รีเซ็ตรหัสผ่าน' : mode === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี'}
               </button>
             </form>
 
             {error && <div className="mt-5 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm leading-6 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>}
             {message && <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-6 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{message}</div>}
 
-            <div className="mt-8 border-t border-slate-100 pt-6 text-center dark:border-zinc-800">
-              <p className="text-sm text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}</p>
-              <button type="button" onClick={toggleMode} className="mt-2 min-h-11 font-bold text-indigo-600 transition hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">
-                {mode === 'login' ? 'สร้างบัญชีใหม่' : 'กลับไปเข้าสู่ระบบ'}
-              </button>
-            </div>
+            {!forgotPassword && (
+              <div className="mt-8 border-t border-slate-100 pt-6 text-center dark:border-zinc-800">
+                <p className="text-sm text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}</p>
+                <button type="button" onClick={toggleMode} className="mt-2 min-h-11 font-bold text-indigo-600 transition hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">
+                  {mode === 'login' ? 'สร้างบัญชีใหม่' : 'กลับไปเข้าสู่ระบบ'}
+                </button>
+              </div>
+            )}
 
             <p className="mt-8 text-center text-xs leading-5 text-slate-400 dark:text-zinc-500">
               ข้อมูลทางการเงินของคุณได้รับการปกป้องด้วย Supabase Authentication และ RLS
@@ -213,7 +283,7 @@ function AuthScreen() {
    CALENDAR APP
 ========================================================= */
 
-function CalendarApp({ user }: { user: User }) {
+function CalendarApp({ user, authTick }: { user: User; authTick: number }) {
   const today = new Date()
   const todayKey = dateKey(today)
 
@@ -251,26 +321,35 @@ function CalendarApp({ user }: { user: User }) {
     [month],
   )
 
+  /* Latest range kept in a ref so saveTransaction can compare against it without becoming an effect dependency. */
+  const rangeRef = useRef(range)
+
+  useEffect(() => {
+    rangeRef.current = range
+  }, [range])
+
   const selectedTransactions = transactions.filter(
     (transaction) => transaction.date === selectedDate,
   )
 
-  const totals = transactions.reduce<Record<string, number>>(
+  /* Derived values: recompute only when transactions / month / budget change, not on every keystroke. */
+
+  const totals = useMemo(() => transactions.reduce<Record<string, number>>(
     (result, transaction) => {
       result[transaction.date] =
         (result[transaction.date] || 0) + Number(transaction.amount)
       return result
     },
     {},
-  )
+  ), [transactions])
 
-  const totalMonth = transactions.reduce(
-    (sum, transaction) => sum + Number(transaction.amount),
-    0,
+  const totalMonth = useMemo(
+    () => transactions.reduce((sum, transaction) => sum + Number(transaction.amount), 0),
+    [transactions],
   )
 
   const budgetNumber = Number(budget) || 0
-  const remaining = budgetNumber - totalMonth
+  const remaining = useMemo(() => budgetNumber - totalMonth, [budgetNumber, totalMonth])
 
   const usage = budgetNumber > 0 ? (totalMonth / budgetNumber) * 100 : 0
   const progress = Math.min(usage, 100)
@@ -280,6 +359,9 @@ function CalendarApp({ user }: { user: User }) {
 
   /* ---------------------------------------------------------
      LOAD BUDGET (Supabase table: budgets)
+     Guards on a real Supabase session, and re-runs whenever `authTick`
+     changes (i.e. on every auth state change incl. INITIAL_SESSION), so
+     budget data syncs as soon as the session is ready — no logout/login needed.
   --------------------------------------------------------- */
 
   useEffect(() => {
@@ -287,6 +369,10 @@ function CalendarApp({ user }: { user: User }) {
 
     async function loadBudget() {
       if (!user?.id) return
+
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+
+      if (sessionError || !session?.user?.id) return
 
       try {
         const { data, error } = await supabase
@@ -317,11 +403,12 @@ function CalendarApp({ user }: { user: User }) {
     return () => {
       active = false
     }
-  }, [user.id, month])
+  }, [user?.id, authTick, monthFirstDay(month)])
 
   /* ---------------------------------------------------------
      FETCH TRANSACTIONS
-     IMPORTANT: Never fetch until user/session exists.
+     Never fetch until the session is confirmed. Re-runs on auth state changes
+     (authTick), month change — fixing data that only appeared after re-login.
   --------------------------------------------------------- */
 
   useEffect(() => {
@@ -391,7 +478,7 @@ function CalendarApp({ user }: { user: User }) {
     return () => {
       active = false
     }
-  }, [user?.id, range.start, range.end])
+  }, [user?.id, authTick, range.start, range.end])
 
   /* ---------------------------------------------------------
      KEEP SELECTED DATE IN CURRENT MONTH
@@ -457,13 +544,28 @@ function CalendarApp({ user }: { user: User }) {
 
       setSelectedDate(form.date)
 
-      /* Refresh current month. */
+      /* Cross-month guard: if the saved date is outside the visible month, jump to that month first so the refresh and the screen agree. */
+      const currentRange = rangeRef.current
+
+      if (form.date < currentRange.start || form.date > currentRange.end) {
+        const [year, valueMonth] = form.date.split('-').map(Number)
+
+        setMonth(new Date(year, valueMonth - 1, 1))
+      }
+
+      /* Refresh exactly the month that is on screen after the possible navigation above (the saved date's month when it was outside, otherwise the visible one). */
+      const targetMonthKey = form.date < currentRange.start || form.date > currentRange.end ? form.date : currentRange.start
+      const targetStart = `${targetMonthKey.slice(0, 7)}-01`
+      const targetEnd = dateKey(
+        new Date(Number(targetStart.slice(0, 4)), Number(targetStart.slice(5, 7)), 0),
+      )
+
       const { data, error } = await supabase
         .from('transactions')
         .select('id,user_id,date,amount,category,note,created_at')
         .eq('user_id', user.id)
-        .gte('date', range.start)
-        .lte('date', range.end)
+        .gte('date', targetStart)
+        .lte('date', targetEnd)
         .order('date')
         .order('created_at', { ascending: false })
 
@@ -604,7 +706,8 @@ function CalendarApp({ user }: { user: User }) {
     const csv =
       '\ufeff' +
       rows
-        .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))
+        /* Semicolon delimiter: Thai-locale Windows Excel splits columns on ';' correctly. */
+        .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(';'))
         .join('\r\n')
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -635,14 +738,16 @@ function CalendarApp({ user }: { user: User }) {
      CALENDAR GEOMETRY
   --------------------------------------------------------- */
 
-  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
+  /* Calendar grid: recomputed only when the viewed month changes. */
+  const cells = useMemo(() => {
+    const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
+    const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
 
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-
-  const cells = [
-    ...Array(firstDay).fill(null),
-    ...Array.from({ length: days }, (_, index) => index + 1),
-  ]
+    return [
+      ...Array(firstDay).fill(null),
+      ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+    ]
+  }, [month])
 
   const monthLabel = month.toLocaleDateString('th-TH', {
     month: 'long',
@@ -674,13 +779,13 @@ function CalendarApp({ user }: { user: User }) {
             <ThemeToggle />
           </div>
 
-          {/* MONTHLY SPEND — full-width stat bar on mobile, compact card on desktop */}
-          <section className={`flex items-center justify-between gap-6 px-5 py-4 ${cardClass.replace('rounded-3xl', 'rounded-2xl')} lg:w-[240px]`}>
-            <p className="shrink-0 text-xs font-semibold text-slate-500 dark:text-zinc-400">
+          {/* MONTHLY SPEND — stacked stat card at every width so long amounts (e.g. ฿1,234,567.89) never clip on desktop */}
+          <section className={`rounded-2xl p-5 ${cardClass.replace('rounded-3xl', '')} lg:w-[240px]`}>
+            <p className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
               ใช้จ่ายเดือนนี้
             </p>
 
-            <p className="truncate text-xl font-black tabular-nums leading-tight text-indigo-600 sm:text-2xl dark:text-indigo-400">
+            <p className="mt-1 break-all text-3xl font-black tabular-nums leading-tight text-indigo-600 sm:text-4xl dark:text-indigo-400">
               {money(totalMonth)}
             </p>
           </section>
@@ -858,7 +963,11 @@ function CalendarApp({ user }: { user: User }) {
               </div>
 
               <form onSubmit={saveTransaction} className="space-y-3">
-                <input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required className={fieldClass} />
+                {/* วันที่ถูกกำหนดจากการกดเลือกวันในปฏิทิน — แสดงผลอย่างเดียว ไม่ต้องพิมพ์เอง */}
+                <p className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-zinc-950/60">
+                  <span className="text-sm font-bold text-slate-500 dark:text-zinc-400">วันที่</span>
+                  <span className="text-sm font-black tabular-nums text-slate-700 dark:text-zinc-200">{form.date}</span>
+                </p>
 
                 <input
                   type="number"
@@ -980,6 +1089,9 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
 
+  /* Bumped on every auth state change (incl. INITIAL_SESSION) so CalendarApp data effects can sync to session readiness. */
+  const [authTick, setAuthTick] = useState(0)
+
   useEffect(() => {
     let mounted = true
 
@@ -1005,10 +1117,12 @@ export default function Home() {
 
     void initializeAuth()
 
+    /* Single source of truth for "session changed": updates user and bumps the tick. */
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!mounted) return
         setUser(session?.user ?? null)
+        setAuthTick((value) => value + 1)
       },
     )
 
@@ -1039,5 +1153,5 @@ export default function Home() {
   }
 
   /* Only authenticated users reach CalendarApp. */
-  return <CalendarApp user={user} />
+  return <CalendarApp user={user} authTick={authTick} />
 }

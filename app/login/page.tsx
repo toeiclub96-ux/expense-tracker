@@ -8,12 +8,20 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [forgotPassword, setForgotPassword] = useState(false)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
+
+    /* Client-side validation: passwords must match on signup. */
+    if (mode === 'signup' && password !== confirmPassword) {
+      setMessage('รหัสผ่านทั้งสองช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง')
+      return
+    }
 
     setLoading(true)
     setMessage('')
@@ -33,6 +41,30 @@ export default function LoginPage() {
     }
 
     setLoading(false)
+  }
+
+  async function sendForgotPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (loading) return
+
+    setLoading(true)
+    setMessage('')
+
+    try {
+      /* Redirect back to the app root after Supabase handles the password reset. */
+      const redirectTo = `${window.location.origin}/`
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
+
+      if (error) throw error
+
+      setMessage('ส่งลิงก์รีเซ็ตรหัสผ่านแล้ว กรุณาตรวจสอบกล่องอีเมลของคุณ')
+    } catch (error) {
+      console.error('Forgot password failed:', error)
+      setMessage(error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการส่งลิงก์รีเซ็ตรหัสผ่าน')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -64,26 +96,53 @@ export default function LoginPage() {
 
         <section className="flex items-center p-6 sm:p-10 lg:p-12 dark:bg-zinc-900">
           <div className="w-full">
-            <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{mode === 'login' ? 'ยินดีต้อนรับกลับ' : 'เริ่มต้นใช้งาน'}</p>
-            <h2 className="mt-2 text-3xl font-black text-slate-900 sm:text-4xl dark:text-zinc-100">{mode === 'login' ? 'เข้าสู่ระบบ 👋' : 'สร้างบัญชีของคุณ'}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'เข้าสู่ระบบเพื่อจัดการรายจ่ายของคุณ' : 'เริ่มต้นจัดการรายจ่ายอย่างเป็นระบบ'}</p>
+            {forgotPassword ? (
+              <>
+                <button type="button" onClick={() => setForgotPassword(false)} className="mb-3 text-sm font-bold text-indigo-600 hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">← กลับไปหน้าเข้าสู่ระบบ</button>
+                <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">รีเซ็ตรหัสผ่าน</p>
+                <h2 className="mt-2 text-3xl font-black text-slate-900 sm:text-4xl dark:text-zinc-100">ลืมรหัสผ่าน 📧</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">กรอกอีเมลที่คุณใช้สมัครสมาชิก เราจะส่งลิงก์รีเซ็ตรหัสผ่านไปให้</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{mode === 'login' ? 'ยินดีต้อนรับกลับ' : 'เริ่มต้นใช้งาน'}</p>
+                <h2 className="mt-2 text-3xl font-black text-slate-900 sm:text-4xl dark:text-zinc-100">{mode === 'login' ? 'เข้าสู่ระบบ 👋' : 'สร้างบัญชีของคุณ'}</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'เข้าสู่ระบบเพื่อจัดการรายจ่ายของคุณ' : 'เริ่มต้นจัดการรายจ่ายอย่างเป็นระบบ'}</p>
+              </>
+            )}
 
-            <form onSubmit={submit} className="mt-7 space-y-5">
+            <form onSubmit={forgotPassword ? sendForgotPassword : submit} className="mt-7 space-y-5" noValidate={!forgotPassword}>
               <label htmlFor="login-email" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">อีเมล
                 <input id="login-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" inputMode="email" placeholder="you@example.com" className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-100 dark:focus:border-indigo-500" />
               </label>
+              {/* Hidden in forgot mode: the new password is set later via the email link, not here. */}
+              {!forgotPassword && (
               <label htmlFor="login-password" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">รหัสผ่าน
                 <input id="login-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="กรอกรหัสผ่าน" className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-100 dark:focus:border-indigo-500" />
+
+                {mode === 'login' && !forgotPassword && (
+                  <button type="button" onClick={() => { setForgotPassword(true); setMessage('') }} className="mt-2 block min-h-8 text-sm font-bold text-indigo-600 hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">ลืมรหัสผ่าน?</button>
+                )}
               </label>
-              <button type="submit" disabled={loading} className="min-h-12 w-full rounded-2xl bg-indigo-600 px-4 py-3 font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 dark:bg-indigo-500">{loading ? 'กำลังดำเนินการ...' : mode === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี'}</button>
+              )}
+
+              {mode === 'signup' && (
+                <label htmlFor="login-confirm-password" className="block text-sm font-bold text-slate-700 dark:text-zinc-300">ยืนยันรหัสผ่าน
+                  <input id="login-confirm-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required minLength={6} autoComplete="new-password" placeholder="กรอกรหัสผ่านอีกครั้ง" className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-950/60 dark:text-zinc-100 dark:focus:border-indigo-500" />
+                </label>
+              )}
+
+              <button type="submit" disabled={loading || (mode === 'signup' && password !== confirmPassword)} className="min-h-12 w-full rounded-2xl bg-indigo-600 px-4 py-3 font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 dark:bg-indigo-500">{loading ? 'กำลังดำเนินการ...' : forgotPassword ? 'ส่งลิงก์รีเซ็ตรหัสผ่าน' : mode === 'login' ? 'เข้าสู่ระบบ' : 'สร้างบัญชี'}</button>
             </form>
 
             {message && <div className="mt-5 rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-600 dark:bg-zinc-800/60 dark:text-zinc-300">{message}</div>}
 
-            <div className="mt-7 border-t border-slate-100 pt-6 text-center dark:border-zinc-800">
-              <p className="text-sm text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}</p>
-              <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage('') }} className="mt-2 min-h-11 font-bold text-indigo-600 hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">{mode === 'login' ? 'สร้างบัญชีใหม่' : 'กลับไปเข้าสู่ระบบ'}</button>
-            </div>
+            {!forgotPassword && (
+              <div className="mt-7 border-t border-slate-100 pt-6 text-center dark:border-zinc-800">
+                <p className="text-sm text-slate-500 dark:text-zinc-400">{mode === 'login' ? 'ยังไม่มีบัญชี?' : 'มีบัญชีอยู่แล้ว?'}</p>
+                <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); setConfirmPassword('') }} className="mt-2 min-h-11 font-bold text-indigo-600 hover:text-purple-600 dark:text-indigo-400 dark:hover:text-purple-400">{mode === 'login' ? 'สร้างบัญชีใหม่' : 'กลับไปเข้าสู่ระบบ'}</button>
+              </div>
+            )}
           </div>
         </section>
       </div>
